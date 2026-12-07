@@ -11,6 +11,11 @@ export interface Cobranca {
   valor: number;
 }
 
+export interface Fechamento {
+  cobrancas: Cobranca[];
+  total: number;
+}
+
 interface Registro {
   dataHora: Date;
   km: number;
@@ -116,18 +121,14 @@ export class Locacao {
     this._status = 'Em andamento';
   }
 
+  simularDevolucao(dataHora: Date, kmFinal: number, nivelTanque: number): Fechamento {
+    const retirada = this.validarDevolucao(dataHora, kmFinal, nivelTanque);
+    const cobrancas = this.calcularFechamento(retirada, { dataHora, km: kmFinal, tanque: nivelTanque });
+    return { cobrancas, total: arredondar(this.valorPrevisto() + somar(cobrancas)) };
+  }
+
   devolver(dataHora: Date, kmFinal: number, nivelTanque: number): number {
-    this.exigirStatus('Em andamento', 'devolver');
-    validarTanque(nivelTanque);
-    const retirada = this._retirada!;
-    if (dataHora.getTime() < retirada.dataHora.getTime()) {
-      throw new ValorInvalidoError('A devolução não pode ser antes da retirada');
-    }
-    if (kmFinal < retirada.km) {
-      throw new ValorInvalidoError(
-        `O km final (${kmFinal}) não pode ser menor que o da retirada (${retirada.km})`,
-      );
-    }
+    const retirada = this.validarDevolucao(dataHora, kmFinal, nivelTanque);
 
     this._veiculo.registrarQuilometragem(kmFinal);
     this._devolucao = { dataHora, km: kmFinal, tanque: nivelTanque };
@@ -154,8 +155,7 @@ export class Locacao {
     if (this._status === 'Cancelada') {
       return this._multaCancelamento;
     }
-    const extras = this._cobrancasExtras.reduce((soma, c) => soma + c.valor, 0);
-    return arredondar(this.valorPrevisto() + extras);
+    return arredondar(this.valorPrevisto() + somar(this._cobrancasExtras));
   }
 
   resumo(): string {
@@ -190,6 +190,21 @@ export class Locacao {
     }
     linhas.push(`  Total: ${formatarReais(this.valorTotal())}`);
     return linhas.join('\n');
+  }
+
+  private validarDevolucao(dataHora: Date, kmFinal: number, nivelTanque: number): Registro {
+    this.exigirStatus('Em andamento', 'devolver');
+    validarTanque(nivelTanque);
+    const retirada = this._retirada!;
+    if (dataHora.getTime() < retirada.dataHora.getTime()) {
+      throw new ValorInvalidoError('A devolução não pode ser antes da retirada');
+    }
+    if (kmFinal < retirada.km) {
+      throw new ValorInvalidoError(
+        `O km final (${kmFinal}) não pode ser menor que o da retirada (${retirada.km})`,
+      );
+    }
+    return retirada;
   }
 
   private exigirStatus(esperado: StatusLocacao, operacao: string): void {
@@ -264,6 +279,10 @@ export class Locacao {
     locacao._multaCancelamento = dados.multaCancelamento;
     return locacao;
   }
+}
+
+function somar(cobrancas: Cobranca[]): number {
+  return cobrancas.reduce((soma, c) => soma + c.valor, 0);
 }
 
 function validarTanque(nivel: number): void {

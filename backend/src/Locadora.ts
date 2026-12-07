@@ -8,6 +8,14 @@ import { VeiculoDisponivel } from './regras/VeiculoDisponivel';
 import { criarVeiculo } from './veiculos/criarVeiculo';
 import { Veiculo, VeiculoDados } from './veiculos/Veiculo';
 
+export interface Cotacao {
+  diarias: number;
+  valorDasDiarias: number;
+  desconto: number;
+  valorPrevisto: number;
+  problemas: string[];
+}
+
 export interface LocadoraDados {
   proximoId: number;
   veiculos: VeiculoDados[];
@@ -99,6 +107,17 @@ export class Locadora {
     return problemas;
   }
 
+  cotar(cpf: string, placa: string, periodo: Periodo): Cotacao {
+    const simulada = new Locacao(0, this.buscarCliente(cpf), this.buscarVeiculo(placa), periodo);
+    return {
+      diarias: periodo.diarias(),
+      valorDasDiarias: simulada.valorDasDiarias(),
+      desconto: simulada.desconto(),
+      valorPrevisto: simulada.valorPrevisto(),
+      problemas: this.verificarReserva(cpf, placa, periodo),
+    };
+  }
+
   reservar(cpf: string, placa: string, periodo: Periodo): Locacao {
     const problemas = this.verificarReserva(cpf, placa, periodo);
     if (problemas.length > 0) {
@@ -126,6 +145,10 @@ export class Locadora {
 
   cancelar(id: number, dataHora: Date): number {
     return this.buscarLocacao(id).cancelar(dataHora);
+  }
+
+  enviarParaManutencao(placa: string): void {
+    this.buscarVeiculo(placa).enviarParaManutencao();
   }
 
   concluirManutencao(placa: string): void {

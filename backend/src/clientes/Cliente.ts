@@ -35,6 +35,9 @@ export class Cliente {
     if (soDigitos.length !== 11) {
       throw new ValorInvalidoError(`CPF precisa ter 11 dígitos: ${cpf}`);
     }
+    if (!['A', 'B', 'AB'].includes(categoriaCnh)) {
+      throw new ValorInvalidoError(`A categoria da CNH precisa ser A, B ou AB: ${categoriaCnh}`);
+    }
     if (isNaN(dataNascimento.getTime()) || isNaN(validadeCnh.getTime())) {
       throw new ValorInvalidoError('Data inválida');
     }
