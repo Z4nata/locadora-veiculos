@@ -134,7 +134,7 @@ async function main(): Promise<void> {
   }
 
   titulo('9. Salvar e carregar em JSON');
-  const arquivo = new ArquivoDaLocadora('dados/locadora.json');
+  const arquivo = new ArquivoDaLocadora('dados/demo.json');
   await arquivo.salvar(locadora);
   console.log(`Salvo em ${arquivo.caminho}`);
 
