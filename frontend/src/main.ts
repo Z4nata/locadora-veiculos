@@ -1,3 +1,4 @@
+import '@fontsource-variable/schibsted-grotesk';
 import './estilo.css';
 import { Api } from './Api';
 import { Avisos } from './Avisos';
@@ -36,7 +37,7 @@ function abrir(endereco: string): void {
   for (const botao of abas.querySelectorAll<HTMLElement>('a')) {
     botao.toggleAttribute('aria-current', botao.dataset.endereco === tela.endereco);
   }
-  document.title = `${tela.titulo} | Locadora`;
+  document.title = `${tela.titulo} | CarRent`;
   tela.mostrar(area).catch((erro) => avisos.falha(erro));
 }
 

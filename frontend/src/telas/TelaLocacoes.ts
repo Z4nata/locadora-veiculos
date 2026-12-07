@@ -6,7 +6,7 @@ import { DadosDaDevolucao, Locacao, StatusLocacao } from '../tipos';
 import { Tela } from './Tela';
 
 type Filtro = StatusLocacao | 'Todas';
-type Painel = { id: number; acao: 'retirada' | 'devolucao' } | null;
+type Painel = { id: number; acao: 'retirada' | 'devolucao' | 'cancelamento' } | null;
 
 const FILTROS: Filtro[] = ['Todas', 'Reservada', 'Em andamento', 'Finalizada', 'Cancelada'];
 
@@ -136,7 +136,7 @@ export class TelaLocacoes implements Tela {
       return `
         <div class="acoes">
           <button type="button" class="botao" data-acao="abrir-retirada" data-id="${l.id}">Registrar retirada</button>
-          <button type="button" class="botao botao-discreto" data-acao="cancelar" data-id="${l.id}">Cancelar reserva</button>
+          <button type="button" class="botao botao-discreto" data-acao="abrir-cancelamento" data-id="${l.id}">Cancelar reserva</button>
         </div>
       `;
     }
@@ -151,6 +151,17 @@ export class TelaLocacoes implements Tela {
   }
 
   private formulario(l: Locacao): string {
+    if (this.painel?.acao === 'cancelamento') {
+      return `
+        <form class="painel painel-perigo" data-form="cancelamento" data-id="${l.id}">
+          <p>Se faltar menos de 24 horas para a retirada, a reserva é cancelada com multa de uma diária. Antes disso, sai sem custo.</p>
+          <div class="acoes">
+            <button type="submit" class="botao botao-perigo">Cancelar reserva</button>
+            <button type="button" class="botao botao-discreto" data-acao="fechar">Manter reserva</button>
+          </div>
+        </form>
+      `;
+    }
     if (this.painel?.acao === 'retirada') {
       return `
         <form class="painel" data-form="retirada" data-id="${l.id}">
@@ -223,7 +234,7 @@ export class TelaLocacoes implements Tela {
     };
   }
 
-  private async aoClicar(evento: MouseEvent): Promise<void> {
+  private aoClicar(evento: MouseEvent): void {
     const alvo = (evento.target as HTMLElement).closest<HTMLElement>('[data-acao], [data-filtro]');
     if (!alvo) return;
 
@@ -248,27 +259,10 @@ export class TelaLocacoes implements Tela {
         this.painel = null;
         this.desenhar();
         break;
-      case 'cancelar':
-        await this.cancelar(id);
+      case 'abrir-cancelamento':
+        this.painel = { id, acao: 'cancelamento' };
+        this.desenhar();
         break;
-    }
-  }
-
-  private async cancelar(id: number): Promise<void> {
-    const confirmou = confirm(
-      `Cancelar a reserva #${id}?\n\nSe faltar menos de 24 horas para o início, é cobrada uma diária de multa.`,
-    );
-    if (!confirmou) return;
-    try {
-      const locacao = await this.api.cancelar(id, paraCampoDeData(new Date()));
-      this.avisos.sucesso(
-        locacao.multaCancelamento > 0
-          ? `Reserva #${id} cancelada com multa de ${emReais(locacao.multaCancelamento)}`
-          : `Reserva #${id} cancelada sem multa`,
-      );
-      await this.recarregar();
-    } catch (erro) {
-      this.avisos.falha(erro);
     }
   }
 
@@ -285,7 +279,14 @@ export class TelaLocacoes implements Tela {
     botao.disabled = true;
 
     try {
-      if (formulario.dataset.form === 'retirada') {
+      if (formulario.dataset.form === 'cancelamento') {
+        const locacao = await this.api.cancelar(id, paraCampoDeData(new Date()));
+        this.avisos.sucesso(
+          locacao.multaCancelamento > 0
+            ? `Reserva #${id} cancelada com multa de ${emReais(locacao.multaCancelamento)}`
+            : `Reserva #${id} cancelada sem multa`,
+        );
+      } else if (formulario.dataset.form === 'retirada') {
         const campos = new FormData(formulario);
         await this.api.retirar(id, String(campos.get('dataHora')), Number(campos.get('tanque')));
         this.avisos.sucesso(`Locação #${id} em andamento`);
